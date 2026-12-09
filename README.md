@@ -24,6 +24,7 @@
   - [API Reference](#api-reference)
     - [Securing API Requests](#securing-api-requests)
     - [Initialize Payment](#initialize-payment)
+      - [Payment expiry and retries](#payment-expiry-and-retries)
     - [Card Storage API Flow](#card-storage-api-flow)
     - [Subscription API Flow](#subscription-api-flow)
     - [Get Card token](#get-card-token)
@@ -570,6 +571,7 @@ the extra fields from the matching chapter:
 | `version`                 | String    | Yes      | "1.6"          | Version of CorvusPay API                                                                                                                                                                                                                                                                                                                                                                                           |
 | `store_id`                | String    | Yes      | "1"            | Store Id                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `order_number`            | String    | Yes      | "ORDER_123"    | Unique order number                                                                                                                                                                                                                                                                                                                                                                                                |
+| `best_before`             | String    | No       | "1893456060"   | Absolute payment deadline as Unix timestamp in seconds. Must be in the future. Defaults to a 15-minute lifetime when omitted; later deadlines are capped at 15 minutes. See [Payment expiry and retries](#payment-expiry-and-retries). |
 | `language`                | String    | No       | "hr"           | ISO 639-1 language code                                                                                                                                                                                                                                                                                                                                                                                            |
 | `currency`                | String    | Yes      | "EUR"          | Currency in ISO 4217 format                                                                                                                                                                                                                                                                                                                                                                                        |
 | `amount`                  | String    | Yes      | "123.54"       | Amount to be charged in currency unit                                                                                                                                                                                                                                                                                                                                                                              |
@@ -588,6 +590,23 @@ the extra fields from the matching chapter:
 | `number_of_installments`  | String    | No       | 06             | The number of installments selected for the payment. Set this field only if the `installments-calculated` event returns a `minInstallments` value greater than 1, indicating that installment payments are available. The value should fall between the returned `minInstallments` and `maxInstallments`.                                                                                                          |
 | `original_amount`         | String    | No       | "123.54"       | Amount before applied discount                                                                                                                                                                                                                                                                                                                                                                                     |
 | `discounted_amount_used`  | Boolean   | No       | `true`         | Indicates if discounted amount is used                                                                                                                                                                                                                                                                                                                                                                             |
+
+##### Payment expiry and retries
+
+`best_before` is optional for both init endpoints. Send a future Unix timestamp
+in **seconds**, as a string.
+
+- The default and maximum payment lifetime is **15 minutes**. An earlier deadline shortens it.
+- Invalid or past deadlines return HTTP `400` with `JS_PARAMETER_INVALID`.
+- For an unprocessed order, initializing again with the same `order_number` and
+  `store_id` while their mapping is valid returns the same `payment_id`.
+  The latest request replaces the other payment data, including `amount`, but
+  keeps `best_before` from the first initialization. The stored payment uses only
+  the remaining lifetime; changing or omitting `best_before` on a retry does not
+  restart or extend it.
+
+Set `best_before` on the merchant backend before signing. For a 60-second deadline,
+use `String(Math.floor(Date.now() / 1000) + 60)`.
 
 ##### Response Body
 
@@ -854,6 +873,7 @@ following endpoint:
 | `session_token`          | String    | Yes      | "st_M09...HY8" | Session token acquired in the previous step                                                                                                                                                                                                                                                               |
 | `store_id`               | String    | Yes      | "1"            | Store Id                                                                                                                                                                                                                                                                                                  |
 | `order_number`           | String    | Yes      | "ORDER_123"    | Unique order number                                                                                                                                                                                                                                                                                       |
+| `best_before`            | String    | No       | "1893456060"   | Absolute payment deadline as Unix timestamp in seconds. Must be in the future. Defaults to a 15-minute lifetime when omitted; later deadlines are capped at 15 minutes. See [Payment expiry and retries](#payment-expiry-and-retries). |
 | `language`               | String    | No       | "hr"           | ISO 639-1 language code                                                                                                                                                                                                                                                                                   |
 | `currency`               | String    | Yes      | "EUR"          | Currency in ISO 4217 format                                                                                                                                                                                                                                                                               |
 | `amount`                 | String    | Yes      | "123.54"       | Amount to be charged in currency unit                                                                                                                                                                                                                                                                     |
